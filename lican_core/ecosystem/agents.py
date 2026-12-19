@@ -187,10 +187,24 @@ class WppAgent(ProjectAgent):
                "triage": "support.28", "respuesta_auto": "wpp.3"}
 
 
+def _restricted_exec_available() -> bool:
+    try:
+        import lican_core.specialized.restricted_exec  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
 def _youtube_render(self, req, inp, bus, auth, t0):
-    """render histórico (creator.render) o VIRALIX Studio Pro si input.estudio == "viralix" (misma ruta v2.1)."""
+    """render histórico (creator.render) o VIRALIX (estudio / crear_y_montar) en la misma ruta v2.1."""
     prov = f"local:{self.agent_id}"
-    if inp.get("estudio") == "viralix":
+    viralix_payload = (
+        inp.get("estudio") == "viralix"
+        or inp.get("accion") == "crear_y_montar"
+        or inp.get("op") == "crear_y_montar"
+        or not _restricted_exec_available()
+    )
+    if viralix_payload:
         from lican_core.viralix.bus_entry import handle_viralix
         return handle_viralix(req, inp, prov + ":viralix", t0, auth)
     return to_response(req, exec_capability("creator.render", inp, auth), prov, t0)
@@ -271,7 +285,10 @@ def sentinel_review(req: dict, destino: str) -> dict:
         if isinstance(rp, (int, float)) and rp > SENTINEL_POLICY["max_risk_pct_trading"]:
             return {"allow": False, "code": "needs_approval",
                     "motivos": [f"risk_pct {rp}% > {SENTINEL_POLICY['max_risk_pct_trading']}% (política Sentinel)"], "flags": []}
-    from lican_core.specialized.executors import _PII
+    try:
+        from lican_core.specialized.executors import _PII
+    except ImportError:
+        from lican_core.ecosystem.sentinel_guard import PII_PATTERNS as _PII
     for name, pat in _PII.items():
         if re.search(pat, " ".join(_strings(inp))):
             flags.append(f"pii:{name}")

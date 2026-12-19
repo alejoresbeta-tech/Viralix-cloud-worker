@@ -19,21 +19,21 @@ jobs:
     env:
       VIRALIX_WORKER_ENABLED: "1"
       VIRALIX_QUEUE_TRANSPORT: rest
-      SUPABASE_URL: "https://ybhqdlgfykvzuofsrldc.supabase.co"
-      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      VIRALIX_BRIDGE_URL: https://ybhqdlgfykvzuofsrldc.supabase.co/functions/v1/viralix-worker-bridge
+      VIRALIX_WORKER_TOKEN: ${{ secrets.VIRALIX_WORKER_TOKEN }}
       VIRALIX_WORKER_ID: gha-${{ github.run_id }}
       VIRALIX_DATA_DIR: /tmp/viralix-data
       VIRALIX_PIPER_MODEL: /tmp/piper/es_ES-davefx-medium.onnx
     steps:
-      - name: Verificar clave SUPABASE_SERVICE_KEY
+      - name: Verificar VIRALIX_WORKER_TOKEN
         id: check_secret
         run: |
-          if [ -z "${SUPABASE_SERVICE_KEY}" ]; then
-            echo "SUPABASE_SERVICE_KEY no configurada todavía. Añádela en Settings -> Secrets and variables -> Actions."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+          if [ -z "${VIRALIX_WORKER_TOKEN}" ]; then
+            echo "VIRALIX_WORKER_TOKEN no configurado. Añádelo en Settings -> Secrets and variables -> Actions."
+            echo "Este worker autentica solo contra viralix-worker-bridge; no uses SUPABASE_SERVICE_KEY."
+            exit 1
           fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         if: steps.check_secret.outputs.ready == 'true'
@@ -56,7 +56,7 @@ jobs:
       - name: Instalar FFmpeg y dependencias del procesador
         if: steps.check_secret.outputs.ready == 'true' && (steps.pending.outputs.count != '0' || github.event_name == 'workflow_dispatch')
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
           pip install -q -r requirements.txt
 
       - name: Cache modelo de voz Piper español

@@ -54,10 +54,44 @@ def process_world_row(bus: LicanBus, row: dict, *, owner_authorization: Any = No
             creditos, coste = int(t.get("creditos", 0)), float(t.get("coste_usd", 0))
     except (TypeError, KeyError):
         pass
+    flat = _flatten_crear_y_montar(out)
+    if flat is not None:
+        out = flat
     estado = "ok" if res["ok"] else ("needs_approval" if res["error_code"] == "needs_approval" else "error")
     return {"estado": estado, "output": out, "error_code": res["error_code"], "error_msg": res["error_msg"],
             "aprobacion": res.get("aprobacion"), "uso_creditos": creditos, "coste_eur": coste, "latency_ms": res["latency_ms"],
             "proveedor": res["proveedor"]}
+
+
+_CLOSE_KEYS = ("video_path", "thumbnail_path", "subtitulos_path", "duracion_s", "formato", "motor", "publicado")
+
+
+def _flatten_crear_y_montar(out: Any) -> dict | None:
+    """Deja el output de cola con las rutas y metadatos que consume viralix-api /signed-url."""
+    if not isinstance(out, dict):
+        return None
+    candidates = [out]
+    nested = out.get("resultado")
+    if isinstance(nested, dict):
+        candidates.append(nested)
+        inner = nested.get("resultado")
+        if isinstance(inner, dict):
+            candidates.append(inner)
+            deeper = inner.get("resultado")
+            if isinstance(deeper, dict):
+                candidates.append(deeper)
+    src = next((c for c in candidates if c.get("video_path") or c.get("motor") == "viralix-cpu-ffmpeg"
+                or c.get("op") == "crear_y_montar" or c.get("accion") == "crear_y_montar"), None)
+    if src is None:
+        return None
+    # Preferir el dict que ya trae video_path (handle_viralix) frente al envoltorio world.
+    src = next((c for c in candidates if c.get("video_path")), src)
+    flat = {k: src.get(k) for k in _CLOSE_KEYS}
+    if flat.get("publicado") is None:
+        flat["publicado"] = False
+    if not flat.get("motor"):
+        flat["motor"] = "viralix-cpu-ffmpeg"
+    return flat
 
 
 def _agent_op(bus: LicanBus, inp: dict, op: str, owner_authorization: Any = None) -> dict:

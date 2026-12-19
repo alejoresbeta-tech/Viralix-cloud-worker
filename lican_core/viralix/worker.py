@@ -6,8 +6,10 @@ Flujo por ciclo:  liberar atascadas → reclamar SOLO lican.creator.video → pr
    la URL firmada se genera al consultar (fuera de este worker).
  * Coste 0 €: nunca se envía coste_eur; los créditos son cuota interna. Los proveedores de pago los decide el router (sin respaldo automático).
  * Secretos solo por variables de entorno; nunca se imprimen.
-Transportes:  "pg"   → conexión directa/pooler con el rol de mínimo privilegio (033) — recomendado, necesita psycopg.
-              "rest" → API REST con la clave service_role + envolturas 034 (el esquema `ai` no está expuesto por la API).
+Transportes:  "pg"     → conexión directa/pooler con el rol de mínimo privilegio (033) — recomendado, necesita psycopg.
+              "rest"   → puente viralix-worker-bridge con VIRALIX_WORKER_TOKEN (GitHub Actions).
+              "bridge" → alias de rest.
+              REST legado (service_role) solo si VIRALIX_LEGACY_REST=1 de forma explícita.
 Arranque seguro: exige VIRALIX_WORKER_ENABLED=1.
 """
 from __future__ import annotations
@@ -24,6 +26,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from lican_core.ecosystem.bus import LicanBus
+from lican_core.viralix import bridge as vx_bridge
 from lican_core.viralix.world_bridge import CAPABILITY, process_world_row
 
 log = logging.getLogger("viralix.worker")
@@ -73,14 +76,28 @@ class PgQueue:
 
 
 class RestQueue:
-    """Transporte REST (PostgREST) con la clave service_role; requiere las envolturas de la migración 034."""
+    """Cola WORLD. Por defecto habla con viralix-worker-bridge (VIRALIX_WORKER_TOKEN).
 
-    def __init__(self, url: str | None = None, key: str | None = None, client: Any = None):
-        import httpx
-        self.base = (url or os.environ["SUPABASE_URL"]).rstrip("/")
-        k = key or os.environ["SUPABASE_SERVICE_KEY"]
-        self.client = client or httpx.Client(timeout=30)
-        self._h = {"apikey": k, "Authorization": f"Bearer {k}", "Content-Type": "application/json"}
+    El modo REST legado (PostgREST + service_role) solo se activa con VIRALIX_LEGACY_REST=1.
+    """
+
+    def __init__(self, url: str | None = None, key: str | None = None, client: Any = None, *, legacy: bool | None = None):
+        self.legacy = (os.environ.get("VIRALIX_LEGACY_REST", "").strip() == "1") if legacy is None else legacy
+        self.client = client
+        if self.legacy:
+            import httpx
+            self.base = (url or os.environ["SUPABASE_URL"]).rstrip("/")
+            k = key or os.environ["SUPABASE_SERVICE_KEY"]
+            self.client = client or httpx.Client(timeout=30)
+            self._h = {"apikey": k, "Authorization": f"Bearer {k}", "Content-Type": "application/json"}
+        else:
+            self.base = (url or vx_bridge.bridge_url()).rstrip("/")
+            self.token = key or vx_bridge.worker_token()
+            if not self.token:
+                raise RuntimeError("VIRALIX_WORKER_TOKEN no configurado")
+
+    def _bridge_kw(self) -> dict:
+        return {"token": getattr(self, "token", None), "base": self.base}
 
     def _rpc(self, fn: str, body: dict) -> Any:
         r = self.client.post(f"{self.base}/rest/v1/rpc/{fn}", headers=self._h, json=body)
@@ -89,15 +106,23 @@ class RestQueue:
         return r.json()
 
     def claim(self, worker, caps, n):
-        return self._rpc("viralix_world_claim", {"p_worker": worker, "p_capabilities": caps, "p_n": n}) or []
+        if self.legacy:
+            return self._rpc("viralix_world_claim", {"p_worker": worker, "p_capabilities": caps, "p_n": n}) or []
+        return vx_bridge.claim(worker, n, **self._bridge_kw())
 
     def close(self, rid, worker, estado, *, output, error_code, error_msg, uso_creditos, proveedor, latency_ms, aprobacion):
-        return self._rpc("viralix_world_cerrar", {"p_id": rid, "p_worker": worker, "p_estado": estado, "p_output": output,
-                         "p_error_code": error_code, "p_error_msg": error_msg, "p_uso_creditos": uso_creditos, "p_proveedor": proveedor,
-                         "p_latency_ms": latency_ms, "p_aprobacion": aprobacion})
+        if self.legacy:
+            return self._rpc("viralix_world_cerrar", {"p_id": rid, "p_worker": worker, "p_estado": estado, "p_output": output,
+                             "p_error_code": error_code, "p_error_msg": error_msg, "p_uso_creditos": uso_creditos, "p_proveedor": proveedor,
+                             "p_latency_ms": latency_ms, "p_aprobacion": aprobacion})
+        ok = estado == "ok"
+        error = None if ok else (error_msg or error_code)
+        return vx_bridge.cerrar(rid, worker, ok, output if ok or output is not None else None, error, **self._bridge_kw())
 
     def release(self, minutes, max_intentos, caps):
-        return self._rpc("viralix_world_liberar", {"p_minutes": minutes, "p_max_intentos": max_intentos, "p_capabilities": caps})
+        if self.legacy:
+            return self._rpc("viralix_world_liberar", {"p_minutes": minutes, "p_max_intentos": max_intentos, "p_capabilities": caps})
+        return vx_bridge.liberar(minutes, max_intentos, **self._bridge_kw())
 
 
 # ------------------------------------------------------------------ almacenamiento privado
@@ -106,23 +131,47 @@ class Uploader(Protocol):
 
 
 class RestStorageUploader:
-    """Sube a Storage (bucket privado) por REST. Solo devuelve rutas; no genera URLs."""
+    """Sube al bucket privado viralix-privado a través del puente. Solo devuelve rutas; no genera URLs."""
 
-    def __init__(self, url: str | None = None, key: str | None = None, client: Any = None):
-        import httpx
-        self.base = (url or os.environ["SUPABASE_URL"]).rstrip("/")
-        k = key or os.environ["SUPABASE_SERVICE_KEY"]
-        self.client = client or httpx.Client(timeout=600)
-        self._h = {"apikey": k, "Authorization": f"Bearer {k}"}
+    def __init__(self, url: str | None = None, key: str | None = None, client: Any = None, *,
+                 worker_id: str | None = None, legacy: bool | None = None):
+        self.legacy = (os.environ.get("VIRALIX_LEGACY_REST", "").strip() == "1") if legacy is None else legacy
+        self.worker_id = worker_id or os.environ.get("VIRALIX_WORKER_ID") or ""
+        self.client = client
+        if self.legacy:
+            import httpx
+            self.base = (url or os.environ["SUPABASE_URL"]).rstrip("/")
+            k = key or os.environ["SUPABASE_SERVICE_KEY"]
+            self.client = client or httpx.Client(timeout=600)
+            self._h = {"apikey": k, "Authorization": f"Bearer {k}"}
+        else:
+            self.base = (url or vx_bridge.bridge_url()).rstrip("/")
+            self.token = key or vx_bridge.worker_token()
+            if not self.token:
+                raise RuntimeError("VIRALIX_WORKER_TOKEN no configurado")
 
-    def upload(self, local: Path, bucket_path: str) -> bool:
-        ctype = mimetypes.guess_type(str(local))[0] or "application/octet-stream"
-        r = self.client.post(f"{self.base}/storage/v1/object/{BUCKET}/{bucket_path}", content=local.read_bytes(),
-                             headers={**self._h, "Content-Type": ctype, "x-upsert": "true"})
-        return r.status_code < 300
+    def upload(self, local: Path, bucket_path: str) -> bool | str:
+        parts = bucket_path.strip("/").split("/")
+        filename = local.name
+        tenant = parts[0] if parts else "tenant"
+        request_id = parts[1] if len(parts) > 1 else "request"
+        if self.legacy:
+            ctype = vx_bridge.content_type_for(str(local), mimetypes.guess_type(str(local))[0] or "application/octet-stream")
+            r = self.client.post(f"{self.base}/storage/v1/object/{BUCKET}/{bucket_path}", content=local.read_bytes(),
+                                 headers={**self._h, "Content-Type": ctype, "x-upsert": "true"})
+            return r.status_code < 300
+        worker = self.worker_id or os.environ.get("VIRALIX_WORKER_ID") or "viralix-worker"
+        try:
+            info = vx_bridge.upload_file(str(local), tenant=tenant, request_id=request_id, worker=worker,
+                                         filename=filename, content_type=vx_bridge.content_type_for(filename),
+                                         token=self.token, base=self.base)
+        except vx_bridge.BridgeError as e:
+            log.warning("subida falló (%s)", e)
+            return False
+        return info.get("full_path") or f"{BUCKET}/{tenant}/{request_id}/{filename}"
 
 
-def sanear_output(output: Any, tenant: str, request_id: str, uploader: Uploader | None) -> Any:
+def sanear_output(output: Any, tenant: str, request_id: str, uploader: Uploader | None, worker: str | None = None) -> Any:
     """Deja el output apto para la cola: rutas del bucket privado, sin rutas locales ni URLs firmadas."""
     flags = {"omitido": False}
 
@@ -139,8 +188,11 @@ def sanear_output(output: Any, tenant: str, request_id: str, uploader: Uploader 
                 p = Path(v)
                 if uploader is not None and p.is_file():
                     dest = f"{tenant}/{request_id}/{p.name}"
-                    if uploader.upload(p, dest):
-                        return f"{BUCKET}/{dest}"
+                    if worker and hasattr(uploader, "worker_id"):
+                        uploader.worker_id = worker
+                    uploaded = uploader.upload(p, dest)
+                    if uploaded:
+                        return uploaded if isinstance(uploaded, str) else f"{BUCKET}/{dest}"
                 flags["omitido"] = True
                 return None
         return v
@@ -152,17 +204,18 @@ def sanear_output(output: Any, tenant: str, request_id: str, uploader: Uploader 
 
 
 # ------------------------------------------------------------------ ciclo
-def _patch_to_close(patch: dict, row: dict, uploader: Uploader | None) -> dict:
+def _patch_to_close(patch: dict, row: dict, uploader: Uploader | None, worker: str | None = None) -> dict:
     estado = patch["estado"] if patch["estado"] in ("ok", "error", "needs_approval") else "error"
     code = patch.get("error_code")
     out = patch.get("output")
     if estado == "ok":
         code = None
-        out = sanear_output(out if out is not None else {}, str(row.get("tenant")), str(row["id"]), uploader)
+        out = sanear_output(out if out is not None else {}, str(row.get("tenant")), str(row["id"]), uploader,
+                            worker=worker)
     else:
         if code not in ERROR_CODES:
             code = "needs_approval" if estado == "needs_approval" else "internal_error"
-        out = sanear_output(out, str(row.get("tenant")), str(row["id"]), uploader) if out is not None else None
+        out = sanear_output(out, str(row.get("tenant")), str(row["id"]), uploader, worker=worker) if out is not None else None
     return dict(estado=estado, output=out, error_code=code, error_msg=(patch.get("error_msg") or None),
                 uso_creditos=max(0, int(patch.get("uso_creditos") or 0)) if estado == "ok" else 0,
                 proveedor=patch.get("proveedor"), latency_ms=patch.get("latency_ms"), aprobacion=patch.get("aprobacion"))
@@ -181,7 +234,7 @@ def run_once(queue: Queue, bus: LicanBus, *, worker_id: str, n: int = 3, release
         rid = str(row["id"])
         try:
             patch = process_world_row(bus, row)
-            c = _patch_to_close(patch, row, uploader)
+            c = _patch_to_close(patch, row, uploader, worker=worker_id)
         except Exception as e:                               # un fallo no deja la petición atascada
             log.error("petición %s: error interno %s", rid, type(e).__name__)
             c = dict(estado="error", output=None, error_code="internal_error", error_msg="Error interno del worker VIRALIX",
@@ -200,7 +253,7 @@ def run_once(queue: Queue, bus: LicanBus, *, worker_id: str, n: int = 3, release
 
 
 def build_from_env() -> tuple[Queue, Uploader | None]:
-    transport = os.environ.get("VIRALIX_QUEUE_TRANSPORT", "pg")
+    transport = os.environ.get("VIRALIX_QUEUE_TRANSPORT", "pg").strip().lower()
     if transport == "pg":
         q = PgQueue()
         if os.environ.get("VIRALIX_STORE", "postgres").lower() != "json":   # proyectos en Supabase (035) por la misma conexión
@@ -209,10 +262,19 @@ def build_from_env() -> tuple[Queue, Uploader | None]:
             from lican_core.viralix.store_pg import PgStudioStore
             from lican_core.viralix.studio import Studio
             bus_entry.set_studio(Studio(PgStudioStore(conn=q.conn), MediaPolicy()))
-        return q, (RestStorageUploader() if os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SERVICE_KEY") else None)
-    if transport == "rest":
-        return RestQueue(), RestStorageUploader()
-    raise SystemExit("VIRALIX_QUEUE_TRANSPORT debe ser 'pg' o 'rest'")
+        uploader = None
+        if vx_bridge.worker_token():
+            uploader = RestStorageUploader(legacy=False)
+        elif os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SERVICE_KEY"):
+            uploader = RestStorageUploader(legacy=True)
+        return q, uploader
+    if transport in ("rest", "bridge"):
+        if os.environ.get("VIRALIX_LEGACY_REST", "").strip() == "1":
+            return RestQueue(legacy=True), RestStorageUploader(legacy=True)
+        if not vx_bridge.worker_token():
+            raise SystemExit("VIRALIX_WORKER_TOKEN no configurado: el worker REST autentica solo contra viralix-worker-bridge.")
+        return RestQueue(legacy=False), RestStorageUploader(legacy=False)
+    raise SystemExit("VIRALIX_QUEUE_TRANSPORT debe ser 'pg', 'rest' o 'bridge'")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -227,8 +289,12 @@ def main(argv: list[str] | None = None) -> int:
         print("VIRALIX_WORKER_ENABLED no es 1: el worker no arranca (seguridad).", file=sys.stderr)
         return 2
     wid = os.environ.get("VIRALIX_WORKER_ID") or f"viralix-{socket.gethostname()}-{os.getpid()}"
+    os.environ.setdefault("VIRALIX_WORKER_ID", wid)
     queue, uploader = build_from_env()
-    bus = LicanBus(audit_path=Path(os.environ.get("VIRALIX_AUDIT_PATH", "/tmp/viralix-audit.jsonl")))
+    if uploader is not None and hasattr(uploader, "worker_id"):
+        uploader.worker_id = wid
+    timeout_s = float(os.environ.get("VIRALIX_BUS_TIMEOUT_S", "900"))
+    bus = LicanBus(audit_path=Path(os.environ.get("VIRALIX_AUDIT_PATH", "/tmp/viralix-audit.jsonl")), timeout_s=timeout_s)
     stop_file = Path(os.environ["VIRALIX_STOP_FILE"]) if os.environ.get("VIRALIX_STOP_FILE") else None
     try:
         while True:
