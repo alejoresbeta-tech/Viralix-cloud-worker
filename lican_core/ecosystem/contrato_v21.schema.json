@@ -1,0 +1,2491 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lican-world/contrato/v2.1/capabilities.schema.json",
+ "title": "LICAN World ← LICAN Synaph IA · contrato v2.1",
+ "$defs": {
+  "ErrorCode": {
+   "type": "string",
+   "enum": [
+    "not_integrated",
+    "unauthorized",
+    "invalid_input",
+    "rate_limited",
+    "provider_down",
+    "timeout",
+    "needs_approval",
+    "quota_exceeded",
+    "schema_mismatch",
+    "internal_error"
+   ],
+   "description": "Códigos estables. LICAN World: rate_limited/provider_down/timeout → 1 reintento; schema_mismatch (lo detecta World) → plan B provisional o fallo; needs_approval → bloqueo hasta aprobación humana; el resto → fallo visible."
+  },
+  "JobInput": {
+   "type": "object",
+   "properties": {
+    "tipo": {
+     "type": "string",
+     "enum": [
+      "web",
+      "tienda",
+      "app",
+      "marketing",
+      "anuncios",
+      "video",
+      "branding",
+      "agente",
+      "automatizacion",
+      "investigacion"
+     ]
+    },
+    "nicho": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "negocio": {
+     "type": "string",
+     "maxLength": 80,
+     "description": "Puede ir vacío"
+    },
+    "zona": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "detalles": {
+     "type": "string",
+     "maxLength": 800
+    },
+    "whatsapp": {
+     "type": "string",
+     "maxLength": 30
+    },
+    "modo": {
+     "type": "string",
+     "enum": [
+      "crear",
+      "corregir",
+      "modificar"
+     ],
+     "default": "crear"
+    },
+    "arreglos": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "maxLength": 600
+     },
+     "maxItems": 20
+    },
+    "peticion": {
+     "type": "string",
+     "maxLength": 800
+    },
+    "entregable": {
+     "type": [
+      "object",
+      "array"
+     ],
+     "description": "Entregable previo en modo corregir/modificar; misma forma que la salida de la capacidad"
+    }
+   },
+   "required": [
+    "tipo",
+    "nicho",
+    "negocio",
+    "zona",
+    "detalles"
+   ],
+   "additionalProperties": false
+  },
+  "Secciones": {
+   "type": "object",
+   "properties": {
+    "titulo": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 140
+    },
+    "secciones": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "h": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 140
+       },
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 4000
+        },
+        "minItems": 1,
+        "maxItems": 20
+       }
+      },
+      "required": [
+       "h",
+       "items"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 3,
+     "maxItems": 12
+    },
+    "disparador": {
+     "type": "string",
+     "maxLength": 200
+    },
+    "canal": {
+     "type": "string",
+     "enum": [
+      "WhatsApp",
+      "Email",
+      "Instagram",
+      "Web"
+     ]
+    }
+   },
+   "required": [
+    "titulo",
+    "secciones"
+   ],
+   "additionalProperties": false
+  },
+  "Encargo": {
+   "type": "object",
+   "properties": {
+    "tipo": {
+     "type": "string",
+     "enum": [
+      "web",
+      "tienda",
+      "app",
+      "marketing",
+      "anuncios",
+      "video",
+      "branding",
+      "agente",
+      "automatizacion",
+      "investigacion"
+     ]
+    },
+    "nicho": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "negocio": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "ciudad": {
+     "type": "string",
+     "maxLength": 80
+    },
+    "whatsapp": {
+     "type": "string",
+     "maxLength": 30
+    },
+    "detalles": {
+     "type": "string",
+     "maxLength": 800
+    }
+   },
+   "required": [
+    "tipo",
+    "nicho",
+    "negocio",
+    "ciudad",
+    "whatsapp",
+    "detalles"
+   ],
+   "additionalProperties": false
+  },
+  "in_chat": {
+   "type": "object",
+   "properties": {
+    "mensajes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "rol": {
+        "type": "string",
+        "enum": [
+         "cliente",
+         "ceo"
+        ]
+       },
+       "texto": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+       }
+      },
+      "required": [
+       "rol",
+       "texto"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 10
+    },
+    "encargos": {
+     "type": "string",
+     "maxLength": 4000,
+     "description": "Resumen de encargos en curso, o 'ninguno'"
+    },
+    "instrucciones": {
+     "type": "string",
+     "maxLength": 2000
+    }
+   },
+   "required": [
+    "mensajes",
+    "encargos"
+   ],
+   "additionalProperties": false
+  },
+  "out_chat": {
+   "type": "object",
+   "properties": {
+    "respuesta": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1200
+    },
+    "encargo": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Encargo"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "modificacion": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "proyecto": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 80
+        },
+        "cambio": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 800
+        }
+       },
+       "required": [
+        "proyecto",
+        "cambio"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "aprobar": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 80
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "respuesta",
+    "encargo",
+    "modificacion",
+    "aprobar"
+   ],
+   "additionalProperties": false
+  },
+  "in_estado": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "out_estado": {
+   "type": "object",
+   "properties": {
+    "version": {
+     "type": "string",
+     "minLength": 1
+    },
+    "generado": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "capacidades": {
+     "type": "object",
+     "propertyNames": {
+      "enum": [
+       "lican.chat",
+       "lican.analisis",
+       "lican.investigacion",
+       "lican.diseno",
+       "lican.tienda",
+       "lican.web.generar",
+       "lican.app",
+       "lican.web.publicar",
+       "lican.marketing",
+       "lican.anuncios",
+       "lican.creator.video",
+       "lican.wpp.agente",
+       "lican.atencion",
+       "lican.automatizacion",
+       "lican.radar",
+       "lican.ingenieria",
+       "lican.finanzas",
+       "lican.business",
+       "lican.calidad",
+       "lican.prompts",
+       "lican.departamento.chat",
+       "lican.estado",
+       "lican.creditos"
+      ]
+     },
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "estado": {
+        "type": "string",
+        "enum": [
+         "operativo",
+         "degradado",
+         "caido",
+         "no_disponible"
+        ]
+       },
+       "latencia_p50_ms": {
+        "anyOf": [
+         {
+          "type": "integer",
+          "minimum": 0
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "ultimo_error": {
+        "anyOf": [
+         {
+          "type": "string",
+          "maxLength": 500
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      },
+      "required": [
+       "estado",
+       "latencia_p50_ms",
+       "ultimo_error"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "cola": {
+     "type": "object",
+     "properties": {
+      "pendientes": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "procesando": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "pendientes",
+      "procesando"
+     ],
+     "additionalProperties": false
+    },
+    "coste_30d_eur": {
+     "type": "number",
+     "minimum": 0
+    },
+    "ultimo_evento": {
+     "anyOf": [
+      {
+       "type": "string",
+       "format": "date-time"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "version",
+    "generado",
+    "capacidades",
+    "cola",
+    "coste_30d_eur",
+    "ultimo_evento"
+   ],
+   "additionalProperties": false
+  },
+  "in_tienda": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_tienda": {
+   "type": "object",
+   "properties": {
+    "marca": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 60
+    },
+    "eslogan": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 80
+    },
+    "hero": {
+     "type": "object",
+     "properties": {
+      "titulo": {
+       "type": "string",
+       "minLength": 2,
+       "maxLength": 80
+      },
+      "subtitulo": {
+       "type": "string",
+       "minLength": 10,
+       "maxLength": 240
+      },
+      "cta": {
+       "type": "string",
+       "minLength": 2,
+       "maxLength": 30
+      }
+     },
+     "required": [
+      "titulo",
+      "subtitulo",
+      "cta"
+     ],
+     "additionalProperties": false
+    },
+    "sobre": {
+     "type": "string",
+     "minLength": 10,
+     "maxLength": 500
+    },
+    "ventajas": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "t": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 60
+       },
+       "d": {
+        "type": "string",
+        "minLength": 5,
+        "maxLength": 200
+       }
+      },
+      "required": [
+       "t",
+       "d"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 3,
+     "maxItems": 4
+    },
+    "categorias": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+       },
+       "n": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40
+       },
+       "subs": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 40
+        },
+        "minItems": 1,
+        "maxItems": 8
+       }
+      },
+      "required": [
+       "id",
+       "n",
+       "subs"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 8
+    },
+    "productos": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "nombre": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 90
+       },
+       "cat": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+$"
+       },
+       "sub": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40
+       },
+       "descripcion": {
+        "type": "string",
+        "minLength": 10,
+        "maxLength": 400
+       },
+       "detalles": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 160
+        },
+        "minItems": 1,
+        "maxItems": 6
+       },
+       "formato": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60
+       },
+       "precio_provisional": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 100000
+       },
+       "color": {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$"
+       }
+      },
+      "required": [
+       "nombre",
+       "cat",
+       "sub",
+       "descripcion",
+       "detalles",
+       "formato",
+       "precio_provisional",
+       "color"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 4,
+     "maxItems": 60
+    },
+    "envio": {
+     "type": "object",
+     "properties": {
+      "texto": {
+       "type": "string",
+       "minLength": 5,
+       "maxLength": 200
+      },
+      "precio_provisional": {
+       "type": "number",
+       "minimum": 0
+      },
+      "gratis_desde_provisional": {
+       "type": "number",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "texto",
+      "precio_provisional",
+      "gratis_desde_provisional"
+     ],
+     "additionalProperties": false
+    },
+    "devoluciones": {
+     "type": "string",
+     "minLength": 10,
+     "maxLength": 400
+    },
+    "faq": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "p": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 160
+       },
+       "r": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 400
+       }
+      },
+      "required": [
+       "p",
+       "r"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 3,
+     "maxItems": 8
+    },
+    "seo": {
+     "type": "object",
+     "properties": {
+      "title": {
+       "type": "string",
+       "minLength": 10,
+       "maxLength": 60
+      },
+      "description": {
+       "type": "string",
+       "minLength": 50,
+       "maxLength": 160
+      },
+      "keywords": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 60
+       },
+       "minItems": 3,
+       "maxItems": 12
+      }
+     },
+     "required": [
+      "title",
+      "description",
+      "keywords"
+     ],
+     "additionalProperties": false
+    },
+    "estrategia": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 300
+     },
+     "minItems": 3,
+     "maxItems": 10
+    },
+    "provisionales": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 160
+     },
+     "minItems": 1,
+     "maxItems": 20
+    }
+   },
+   "required": [
+    "marca",
+    "eslogan",
+    "hero",
+    "sobre",
+    "ventajas",
+    "categorias",
+    "productos",
+    "envio",
+    "devoluciones",
+    "faq",
+    "seo",
+    "estrategia",
+    "provisionales"
+   ],
+   "additionalProperties": false,
+   "description": "Reglas extra que comprueba World: cada producto.cat debe existir en categorias[].id y su sub en subs; ningún texto puede contener marcadores entre corchetes ni 'indicar'; sin marcas reales ni proveedores inventados."
+  },
+  "in_calidad": {
+   "type": "object",
+   "properties": {
+    "entregable": {
+     "type": [
+      "object",
+      "array"
+     ]
+    },
+    "tipo": {
+     "type": "string",
+     "enum": [
+      "web",
+      "tienda",
+      "app",
+      "marketing",
+      "anuncios",
+      "video",
+      "branding",
+      "agente",
+      "automatizacion",
+      "investigacion"
+     ]
+    }
+   },
+   "required": [
+    "entregable",
+    "tipo"
+   ],
+   "additionalProperties": false
+  },
+  "out_calidad": {
+   "type": "object",
+   "properties": {
+    "aprobado": {
+     "type": "boolean"
+    },
+    "nota": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 10
+    },
+    "comercial": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 10
+    },
+    "claridad": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 10
+    },
+    "problemas": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+     },
+     "maxItems": 20
+    },
+    "arreglos": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+     },
+     "maxItems": 20
+    }
+   },
+   "required": [
+    "aprobado",
+    "nota",
+    "comercial",
+    "claridad",
+    "problemas",
+    "arreglos"
+   ],
+   "additionalProperties": false,
+   "description": "Si aprobado=false, arreglos debe tener al menos 1 elemento."
+  },
+  "in_analisis": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_analisis": {
+   "type": "object",
+   "properties": {
+    "viabilidad": {
+     "type": "string",
+     "enum": [
+      "alta",
+      "media",
+      "baja"
+     ]
+    },
+    "resumen": {
+     "type": "string",
+     "minLength": 10,
+     "maxLength": 400
+    },
+    "publico": {
+     "type": "string",
+     "minLength": 5,
+     "maxLength": 300
+    },
+    "propuesta_valor": {
+     "type": "string",
+     "minLength": 5,
+     "maxLength": 400
+    },
+    "presupuesto": {
+     "type": "object",
+     "properties": {
+      "min": {
+       "type": "number",
+       "minimum": 0
+      },
+      "max": {
+       "type": "number",
+       "minimum": 0
+      },
+      "cuota_mensual": {
+       "type": "number",
+       "minimum": 0
+      },
+      "nota": {
+       "type": "string",
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "min",
+      "max",
+      "cuota_mensual",
+      "nota"
+     ],
+     "additionalProperties": false
+    },
+    "costes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "concepto": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 200
+       },
+       "eur": {
+        "type": "number",
+        "minimum": 0
+       }
+      },
+      "required": [
+       "concepto",
+       "eur"
+      ],
+      "additionalProperties": false
+     },
+     "maxItems": 12
+    },
+    "estrategia": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300
+     },
+     "minItems": 1,
+     "maxItems": 8
+    },
+    "plan": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "paso": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 200
+       },
+       "dep": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 60
+       },
+       "min": {
+        "type": "number",
+        "minimum": 0
+       }
+      },
+      "required": [
+       "paso",
+       "dep",
+       "min"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 15
+    },
+    "riesgos": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300
+     },
+     "minItems": 1,
+     "maxItems": 6
+    }
+   },
+   "required": [
+    "viabilidad",
+    "resumen",
+    "publico",
+    "propuesta_valor",
+    "presupuesto",
+    "costes",
+    "estrategia",
+    "plan",
+    "riesgos"
+   ],
+   "additionalProperties": false
+  },
+  "in_investigacion": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_investigacion": {
+   "type": "object",
+   "properties": {
+    "cliente_ideal": {
+     "type": "string",
+     "minLength": 5,
+     "maxLength": 300
+    },
+    "dolores": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "minItems": 1,
+     "maxItems": 8
+    },
+    "tipos_competencia": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "minItems": 1,
+     "maxItems": 8
+    },
+    "canales": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "minItems": 1,
+     "maxItems": 8
+    },
+    "palabras_clave": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "minItems": 1,
+     "maxItems": 15
+    }
+   },
+   "required": [
+    "cliente_ideal",
+    "dolores",
+    "tipos_competencia",
+    "canales",
+    "palabras_clave"
+   ],
+   "additionalProperties": false
+  },
+  "in_diseno": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_diseno": {
+   "type": "object",
+   "properties": {
+    "paleta": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+     },
+     "minItems": 4,
+     "maxItems": 4
+    },
+    "tipografia": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 60
+    },
+    "estilos": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "Minimal",
+       "Lujo",
+       "Bold",
+       "Orgánico",
+       "Tech",
+       "Retro"
+      ]
+     },
+     "minItems": 1,
+     "maxItems": 3
+    },
+    "tono": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 160
+    },
+    "logo_prompt": {
+     "type": "string",
+     "minLength": 5,
+     "maxLength": 400
+    }
+   },
+   "required": [
+    "paleta",
+    "tipografia",
+    "estilos",
+    "tono",
+    "logo_prompt"
+   ],
+   "additionalProperties": false
+  },
+  "in_web_generar": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_web_generar": {
+   "type": "object",
+   "properties": {
+    "titular": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 90
+    },
+    "subtitulo": {
+     "type": "string",
+     "minLength": 10,
+     "maxLength": 260
+    },
+    "cta": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 40
+    },
+    "servicios": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "t": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 80
+       },
+       "d": {
+        "type": "string",
+        "minLength": 5,
+        "maxLength": 240
+       }
+      },
+      "required": [
+       "t",
+       "d"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 3,
+     "maxItems": 8
+    },
+    "porque": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120
+     },
+     "minItems": 3,
+     "maxItems": 6
+    },
+    "proceso": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 200
+     },
+     "minItems": 3,
+     "maxItems": 6
+    },
+    "faq": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "p": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 160
+       },
+       "r": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 400
+       }
+      },
+      "required": [
+       "p",
+       "r"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 3,
+     "maxItems": 8
+    },
+    "sobre": {
+     "type": "string",
+     "maxLength": 400
+    },
+    "seo": {
+     "type": "object",
+     "properties": {
+      "title": {
+       "type": "string",
+       "minLength": 10,
+       "maxLength": 60
+      },
+      "description": {
+       "type": "string",
+       "minLength": 50,
+       "maxLength": 160
+      },
+      "keywords": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "minItems": 1,
+       "maxItems": 12
+      }
+     },
+     "required": [
+      "title",
+      "description",
+      "keywords"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "titular",
+    "subtitulo",
+    "cta",
+    "servicios",
+    "porque",
+    "proceso",
+    "faq",
+    "seo"
+   ],
+   "additionalProperties": false
+  },
+  "in_app": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_app": {
+   "type": "object",
+   "properties": {
+    "titulo": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 90
+    },
+    "descripcion": {
+     "type": "string",
+     "maxLength": 400
+    },
+    "pantallas": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "nombre": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 60
+       },
+       "funcion": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 200
+       },
+       "elementos": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 120
+        },
+        "minItems": 1,
+        "maxItems": 8
+       }
+      },
+      "required": [
+       "nombre",
+       "funcion",
+       "elementos"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 3,
+     "maxItems": 10
+    },
+    "tablas": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "nombre": {
+        "type": "string",
+        "pattern": "^[a-z_][a-z0-9_]{0,39}$"
+       },
+       "campos": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "n": {
+           "type": "string",
+           "pattern": "^[a-z_][a-z0-9_]{0,39}$"
+          },
+          "tipo": {
+           "type": "string",
+           "enum": [
+            "text",
+            "integer",
+            "numeric",
+            "boolean",
+            "date",
+            "timestamptz"
+           ]
+          }
+         },
+         "required": [
+          "n",
+          "tipo"
+         ],
+         "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 20
+       }
+      },
+      "required": [
+       "nombre",
+       "campos"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 8
+    },
+    "funciones": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "minItems": 1,
+     "maxItems": 12
+    },
+    "fases": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "minItems": 1,
+     "maxItems": 6
+    }
+   },
+   "required": [
+    "titulo",
+    "descripcion",
+    "pantallas",
+    "tablas",
+    "funciones",
+    "fases"
+   ],
+   "additionalProperties": false
+  },
+  "in_web_publicar": {
+   "type": "object",
+   "properties": {
+    "proyecto_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "archivos": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       "data": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "name",
+       "data"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1
+    },
+    "dominio": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 253
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "proyecto_id",
+    "archivos"
+   ],
+   "additionalProperties": false
+  },
+  "out_web_publicar": {
+   "type": "object",
+   "properties": {
+    "url": {
+     "type": "string",
+     "pattern": "^https://"
+    },
+    "deployment_id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "estado": {
+     "type": "string",
+     "enum": [
+      "publicado",
+      "en_proceso"
+     ]
+    }
+   },
+   "required": [
+    "url",
+    "deployment_id",
+    "estado"
+   ],
+   "additionalProperties": false,
+   "description": "Antes de la aprobación humana debe responder ok=false con error_code=needs_approval."
+  },
+  "in_marketing": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_marketing": {
+   "$ref": "#/$defs/Secciones"
+  },
+  "in_anuncios": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_anuncios": {
+   "$ref": "#/$defs/Secciones"
+  },
+  "in_creator_video": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_creator_video": {
+   "$ref": "#/$defs/Secciones"
+  },
+  "in_wpp_agente": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_wpp_agente": {
+   "$ref": "#/$defs/Secciones"
+  },
+  "in_automatizacion": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/JobInput"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "receta": {
+       "type": "string",
+       "minLength": 2
+      },
+      "canal": {
+       "type": "string",
+       "enum": [
+        "WhatsApp",
+        "Email",
+        "Instagram",
+        "Web"
+       ]
+      },
+      "nicho": {
+       "type": "string",
+       "minLength": 1
+      },
+      "modo": {
+       "const": "adaptar"
+      }
+     },
+     "required": [
+      "receta",
+      "canal",
+      "nicho",
+      "modo"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "out_automatizacion": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/Secciones"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "pasos": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "minItems": 3,
+       "maxItems": 12
+      },
+      "mensajes": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "maxItems": 6
+      },
+      "nodos_n8n": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "maxItems": 12
+      },
+      "pruebas": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "maxItems": 6
+      }
+     },
+     "required": [
+      "pasos",
+      "mensajes",
+      "nodos_n8n",
+      "pruebas"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "in_radar": {
+   "anyOf": [
+    {
+     "type": "object",
+     "properties": {
+      "zona": {
+       "type": "string",
+       "minLength": 2,
+       "maxLength": 120
+      },
+      "foco": {
+       "type": "string",
+       "minLength": 2,
+       "maxLength": 120
+      }
+     },
+     "required": [
+      "zona",
+      "foco"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "$ref": "#/$defs/JobInput"
+    }
+   ]
+  },
+  "out_radar": {
+   "anyOf": [
+    {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "n": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 90
+       },
+       "nicho": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+       },
+       "tipo": {
+        "type": "string",
+        "enum": [
+         "web",
+         "tienda",
+         "app",
+         "marketing",
+         "anuncios",
+         "video",
+         "branding",
+         "agente",
+         "automatizacion",
+         "investigacion"
+        ]
+       },
+       "s": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100
+       },
+       "w": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 200
+       },
+       "verificar": {
+        "type": "string",
+        "maxLength": 200
+       },
+       "fuentes": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "titulo": {
+           "type": "string",
+           "minLength": 1
+          },
+          "url": {
+           "type": "string",
+           "pattern": "^https://"
+          }
+         },
+         "required": [
+          "titulo",
+          "url"
+         ],
+         "additionalProperties": false
+        },
+        "maxItems": 10
+       }
+      },
+      "required": [
+       "n",
+       "nicho",
+       "tipo",
+       "s",
+       "w",
+       "verificar",
+       "fuentes"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 12
+    },
+    {
+     "$ref": "#/$defs/Secciones"
+    }
+   ]
+  },
+  "in_atencion": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_atencion": {
+   "type": "object",
+   "properties": {
+    "preguntas_frecuentes": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 3
+     },
+     "minItems": 3,
+     "maxItems": 15
+    },
+    "momentos_para_humano": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 3
+     },
+     "minItems": 1,
+     "maxItems": 6
+    },
+    "tono": {
+     "type": "string",
+     "minLength": 2,
+     "maxLength": 160
+    }
+   },
+   "required": [
+    "preguntas_frecuentes",
+    "momentos_para_humano",
+    "tono"
+   ],
+   "additionalProperties": false
+  },
+  "in_ingenieria": {
+   "$ref": "#/$defs/JobInput"
+  },
+  "out_ingenieria": {
+   "type": "object",
+   "properties": {
+    "stack": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "minItems": 1,
+     "maxItems": 10
+    },
+    "pasos_tecnicos": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "minItems": 1,
+     "maxItems": 10
+    },
+    "datos_necesarios": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "maxItems": 10
+    },
+    "riesgos_tecnicos": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "maxItems": 6
+    }
+   },
+   "required": [
+    "stack",
+    "pasos_tecnicos",
+    "datos_necesarios",
+    "riesgos_tecnicos"
+   ],
+   "additionalProperties": false
+  },
+  "in_finanzas": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/JobInput"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "supuestos": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       },
+       "minItems": 1
+      }
+     },
+     "required": [
+      "supuestos"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "out_finanzas": {
+   "anyOf": [
+    {
+     "type": "object",
+     "properties": {
+      "modelo_ingresos": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "minItems": 1
+      },
+      "costes_clave": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "minItems": 1
+      },
+      "indicadores": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "minItems": 1
+      }
+     },
+     "required": [
+      "modelo_ingresos",
+      "costes_clave",
+      "indicadores"
+     ],
+     "additionalProperties": false
+    },
+    {
+     "type": "object",
+     "properties": {
+      "riesgos": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "minItems": 1
+      },
+      "supuestos_dudosos": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       }
+      },
+      "palancas": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "minItems": 1
+      },
+      "pasos_legales": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       }
+      }
+     },
+     "required": [
+      "riesgos",
+      "supuestos_dudosos",
+      "palancas",
+      "pasos_legales"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "in_business": {
+   "type": "object",
+   "properties": {
+    "texto": {
+     "type": "string",
+     "minLength": 10,
+     "maxLength": 4000
+    }
+   },
+   "required": [
+    "texto"
+   ],
+   "additionalProperties": false
+  },
+  "out_business": {
+   "type": "object",
+   "properties": {
+    "diagnostico": {
+     "type": "string",
+     "minLength": 5,
+     "maxLength": 500
+    },
+    "ecuacion_valor": {
+     "type": "object",
+     "properties": {
+      "resultado_sonado": {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 10
+      },
+      "probabilidad_percibida": {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 10
+      },
+      "tiempo_hasta_resultado": {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 10
+      },
+      "esfuerzo_sacrificio": {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 10
+      },
+      "comentario": {
+       "type": "string",
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "resultado_sonado",
+      "probabilidad_percibida",
+      "tiempo_hasta_resultado",
+      "esfuerzo_sacrificio",
+      "comentario"
+     ],
+     "additionalProperties": false
+    },
+    "oferta_grand_slam": {
+     "type": "object",
+     "properties": {
+      "nombre": {
+       "type": "string",
+       "minLength": 2
+      },
+      "incluye": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "minItems": 1,
+       "maxItems": 8
+      },
+      "garantia_honesta": {
+       "type": "string",
+       "minLength": 2
+      },
+      "precio_orientativo": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "required": [
+      "nombre",
+      "incluye",
+      "garantia_honesta",
+      "precio_orientativo"
+     ],
+     "additionalProperties": false
+    },
+    "ideas_10x": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "minItems": 1,
+     "maxItems": 8
+    },
+    "plan_90_dias": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "semana": {
+        "type": "string",
+        "minLength": 1
+       },
+       "accion": {
+        "type": "string",
+        "minLength": 2
+       }
+      },
+      "required": [
+       "semana",
+       "accion"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 12
+    },
+    "metricas": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "minItems": 1
+    },
+    "no_hacer": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 2
+     },
+     "minItems": 1
+    }
+   },
+   "required": [
+    "diagnostico",
+    "ecuacion_valor",
+    "oferta_grand_slam",
+    "ideas_10x",
+    "plan_90_dias",
+    "metricas",
+    "no_hacer"
+   ],
+   "additionalProperties": false
+  },
+  "in_prompts": {
+   "type": "object",
+   "properties": {
+    "prompt": {
+     "type": "string",
+     "minLength": 3,
+     "maxLength": 8000
+    },
+    "modo": {
+     "type": "string",
+     "enum": [
+      "ejecutar",
+      "optimizar"
+     ]
+    }
+   },
+   "required": [
+    "prompt",
+    "modo"
+   ],
+   "additionalProperties": false
+  },
+  "out_prompts": {
+   "anyOf": [
+    {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 12000
+    },
+    {
+     "type": "object",
+     "properties": {
+      "prompt": {
+       "type": "string",
+       "minLength": 3
+      },
+      "mejoras": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 2
+       },
+       "minItems": 1,
+       "maxItems": 6
+      }
+     },
+     "required": [
+      "prompt",
+      "mejoras"
+     ],
+     "additionalProperties": false
+    }
+   ]
+  },
+  "in_departamento_chat": {
+   "type": "object",
+   "properties": {
+    "dept": {
+     "type": "string",
+     "enum": [
+      "ceo",
+      "web",
+      "tiendas",
+      "marketing",
+      "video",
+      "diseno",
+      "agentes",
+      "ventas",
+      "auto",
+      "invest",
+      "ing",
+      "fin",
+      "calidad",
+      "innov",
+      "torre"
+     ]
+    },
+    "mensaje": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "historial": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "rol": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 40
+       },
+       "texto": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4000
+       }
+      },
+      "required": [
+       "rol",
+       "texto"
+      ],
+      "additionalProperties": false
+     },
+     "maxItems": 8
+    },
+    "instrucciones": {
+     "type": "string",
+     "maxLength": 2000
+    }
+   },
+   "required": [
+    "dept",
+    "mensaje",
+    "historial",
+    "instrucciones"
+   ],
+   "additionalProperties": false
+  },
+  "out_departamento_chat": {
+   "type": "object",
+   "properties": {
+    "respuesta": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1200
+    },
+    "encargo": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Encargo"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "respuesta",
+    "encargo"
+   ],
+   "additionalProperties": false
+  },
+  "in_creditos": {
+   "type": "object",
+   "properties": {
+    "cliente_id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    }
+   },
+   "required": [
+    "cliente_id"
+   ],
+   "additionalProperties": false
+  },
+  "out_creditos": {
+   "type": "object",
+   "properties": {
+    "plan": {
+     "type": "string",
+     "enum": [
+      "basico",
+      "pro",
+      "empresa",
+      "ninguno"
+     ]
+    },
+    "creditos_usados": {
+     "type": "number",
+     "minimum": 0
+    },
+    "creditos_restantes": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "plan",
+    "creditos_usados",
+    "creditos_restantes"
+   ],
+   "additionalProperties": false
+  },
+  "Request": {
+   "type": "object",
+   "properties": {
+    "request_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "version": {
+     "const": "2.1"
+    },
+    "capability": {
+     "type": "string",
+     "enum": [
+      "lican.chat",
+      "lican.analisis",
+      "lican.investigacion",
+      "lican.diseno",
+      "lican.tienda",
+      "lican.web.generar",
+      "lican.app",
+      "lican.web.publicar",
+      "lican.marketing",
+      "lican.anuncios",
+      "lican.creator.video",
+      "lican.wpp.agente",
+      "lican.atencion",
+      "lican.automatizacion",
+      "lican.radar",
+      "lican.ingenieria",
+      "lican.finanzas",
+      "lican.business",
+      "lican.calidad",
+      "lican.prompts",
+      "lican.departamento.chat",
+      "lican.estado",
+      "lican.creditos"
+     ]
+    },
+    "input": {
+     "type": [
+      "object",
+      "array"
+     ]
+    },
+    "client_ref": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 120
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "created_at": {
+     "type": "string",
+     "format": "date-time"
+    }
+   },
+   "required": [
+    "request_id",
+    "version",
+    "capability",
+    "input",
+    "client_ref",
+    "created_at"
+   ],
+   "additionalProperties": false,
+   "description": "input debe validar contra $defs/in_<capacidad>"
+  },
+  "Response": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "request_id",
+    "ok",
+    "output",
+    "error_code",
+    "error_msg",
+    "uso_creditos",
+    "coste_eur",
+    "latency_ms",
+    "proveedor"
+   ],
+   "properties": {
+    "request_id": {
+     "type": "string",
+     "format": "uuid"
+    },
+    "ok": {
+     "type": "boolean"
+    },
+    "output": {
+     "description": "Valida contra $defs/out_<capacidad> si ok=true; null si ok=false"
+    },
+    "error_code": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ErrorCode"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "error_msg": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 1000
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "uso_creditos": {
+     "type": "number",
+     "minimum": 0
+    },
+    "coste_eur": {
+     "type": "number",
+     "minimum": 0
+    },
+    "latency_ms": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "proveedor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 120,
+     "description": "p. ej. groq:llama-3.3-70b u ollama:qwen2.5"
+    },
+    "aprobacion": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "accion": {
+         "type": "string",
+         "minLength": 2
+        },
+        "motivo": {
+         "type": "string",
+         "minLength": 2
+        }
+       },
+       "required": [
+        "accion",
+        "motivo"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "ok": {
+        "const": true
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "output": {
+        "not": {
+         "type": "null"
+        }
+       },
+       "error_code": {
+        "type": "null"
+       }
+      }
+     },
+     "else": {
+      "properties": {
+       "output": {
+        "type": "null"
+       },
+       "error_code": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "properties": {
+  "request": {
+   "$ref": "#/$defs/Request"
+  },
+  "response": {
+   "$ref": "#/$defs/Response"
+  }
+ },
+ "x-capabilities": {
+  "lican.chat": {
+   "in": "#/$defs/in_chat",
+   "out": "#/$defs/out_chat"
+  },
+  "lican.analisis": {
+   "in": "#/$defs/in_analisis",
+   "out": "#/$defs/out_analisis"
+  },
+  "lican.investigacion": {
+   "in": "#/$defs/in_investigacion",
+   "out": "#/$defs/out_investigacion"
+  },
+  "lican.diseno": {
+   "in": "#/$defs/in_diseno",
+   "out": "#/$defs/out_diseno"
+  },
+  "lican.tienda": {
+   "in": "#/$defs/in_tienda",
+   "out": "#/$defs/out_tienda"
+  },
+  "lican.web.generar": {
+   "in": "#/$defs/in_web_generar",
+   "out": "#/$defs/out_web_generar"
+  },
+  "lican.app": {
+   "in": "#/$defs/in_app",
+   "out": "#/$defs/out_app"
+  },
+  "lican.web.publicar": {
+   "in": "#/$defs/in_web_publicar",
+   "out": "#/$defs/out_web_publicar"
+  },
+  "lican.marketing": {
+   "in": "#/$defs/in_marketing",
+   "out": "#/$defs/out_marketing"
+  },
+  "lican.anuncios": {
+   "in": "#/$defs/in_anuncios",
+   "out": "#/$defs/out_anuncios"
+  },
+  "lican.creator.video": {
+   "in": "#/$defs/in_creator_video",
+   "out": "#/$defs/out_creator_video"
+  },
+  "lican.wpp.agente": {
+   "in": "#/$defs/in_wpp_agente",
+   "out": "#/$defs/out_wpp_agente"
+  },
+  "lican.atencion": {
+   "in": "#/$defs/in_atencion",
+   "out": "#/$defs/out_atencion"
+  },
+  "lican.automatizacion": {
+   "in": "#/$defs/in_automatizacion",
+   "out": "#/$defs/out_automatizacion"
+  },
+  "lican.radar": {
+   "in": "#/$defs/in_radar",
+   "out": "#/$defs/out_radar"
+  },
+  "lican.ingenieria": {
+   "in": "#/$defs/in_ingenieria",
+   "out": "#/$defs/out_ingenieria"
+  },
+  "lican.finanzas": {
+   "in": "#/$defs/in_finanzas",
+   "out": "#/$defs/out_finanzas"
+  },
+  "lican.business": {
+   "in": "#/$defs/in_business",
+   "out": "#/$defs/out_business"
+  },
+  "lican.calidad": {
+   "in": "#/$defs/in_calidad",
+   "out": "#/$defs/out_calidad"
+  },
+  "lican.prompts": {
+   "in": "#/$defs/in_prompts",
+   "out": "#/$defs/out_prompts"
+  },
+  "lican.departamento.chat": {
+   "in": "#/$defs/in_departamento_chat",
+   "out": "#/$defs/out_departamento_chat"
+  },
+  "lican.estado": {
+   "in": "#/$defs/in_estado",
+   "out": "#/$defs/out_estado"
+  },
+  "lican.creditos": {
+   "in": "#/$defs/in_creditos",
+   "out": "#/$defs/out_creditos"
+  }
+ }
+}
